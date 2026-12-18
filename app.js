@@ -55,7 +55,7 @@
       pctInput.value = "";
     }
     pctHint.textContent = "";
-    runSearch();
+    applyGlobalMult();
   });
   pctInput.addEventListener("input", () => {
     const d = parseDiscount(pctInput.value);
@@ -68,8 +68,19 @@
       multInput.value = "";
       pctHint.textContent = pctInput.value.trim() ? "Enter a % like 55, or a chain like 50-10" : "";
     }
-    runSearch();
+    applyGlobalMult();
   });
+
+  // the top multiplier / % off boxes drive every net price: lookup, all quote lines, calculator
+  function applyGlobalMult() {
+    runSearch();
+    state.quote.forEach(line => { line.mult = state.mult; });
+    renderQuote();
+    calcMult.value = state.mult != null ? state.mult : "";
+    calcPct.value = state.mult != null ? round4((1 - state.mult) * 100) : "";
+    calcPctHint.textContent = "";
+    updateCalcNet();
+  }
 
   // ---------- pricing helpers ----------
   function netFor(record, mult) {

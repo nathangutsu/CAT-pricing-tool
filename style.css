@@ -626,3 +626,6 @@ table.quote-table td.part-no { min-width: 90px; }
 
 /* quantity boxes: room for up to 4 digits plus the stepper arrows */
 input.qb-qty, input.qty-input { width: 88px; padding-left: 10px; padding-right: 6px; box-sizing: border-box; }
+
+/* quote multiplier: room for values like 0.3562 plus the stepper arrows */
+input.qb-mult { width: 108px; padding-left: 10px; padding-right: 4px; box-sizing: border-box; }
