@@ -336,7 +336,6 @@
       netTot += (net != null ? net : r.list) * line.qty;
     });
     $("#totListVal").textContent = fmt(listTot);
-    $("#totSavingsVal").textContent = fmt(listTot - netTot);
     $("#totNetVal").textContent = fmt(netTot);
   }
 
@@ -373,7 +372,7 @@
       head: ["Qty", "Part", "Description", "List", "Multiplier", "Net Unit", "Ext. Net"],
       numeric: [0, 3, 4, 5, 6],
       rows,
-      totals: [["List Total", fmt(listTot)], ["Total Savings", fmt(listTot - netTot)], ["Net Total", fmt(netTot)]],
+      totals: [["List Total", fmt(listTot)], ["Net Total", fmt(netTot)]],
     };
   }
 
