@@ -183,12 +183,35 @@
     return norm(q).split(/\s+/).every(has);
   }
 
+  // order results by how well the part number matches; ties keep sheet order
+  function rankByPart(list, q) {
+    const compact = (s) => norm(s).replace(/[\s-]/g, "");
+    const keys = new Set([compact(q)]);
+    q.split(/\s+/).forEach(term => {
+      const pieces = term.split("-").filter(Boolean);
+      // "lpm-1910-eu" also tries "lpm1910" and "lpm"
+      for (let k = pieces.length; k > 0; k--) keys.add(compact(pieces.slice(0, k).join("")));
+    });
+    const usable = [...keys].filter(k => k.length > 1);
+    const score = (r) => {
+      const part = compact(r.part);
+      let best = 3;                                        // only mentioned in description/notes
+      for (const k of usable) {
+        if (part === k) return 0;                          // exact part number
+        if (part.startsWith(k)) best = Math.min(best, 1);  // part number starts with it
+        else if (part.includes(k)) best = Math.min(best, 2);
+      }
+      return best;
+    };
+    return list.map((r, i) => [score(r), i, r]).sort((a, b) => a[0] - b[0] || a[1] - b[1]).map(x => x[2]);
+  }
+
   function runSearch() {
     const q = searchInput.value.trim().toLowerCase();
     const sec = sectionFilter.value;
     let list = CAT_DATA;
     if (sec) list = list.filter(r => r.section === sec);
-    if (q) list = list.filter(r => matches(r, q));
+    if (q) list = rankByPart(list.filter(r => matches(r, q)), q);
 
     const meta = $("#resultsMeta");
     const results = $("#results");
