@@ -359,11 +359,62 @@
     navigator.clipboard.writeText(csv).then(() => showToast("Quote copied as CSV"));
   });
 
+  function emailData() {
+    let listTot = 0, netTot = 0;
+    const rows = state.quote.map(line => {
+      const r = CAT_DATA[line.recordId];
+      const net = netFor(r, line.mult);
+      listTot += r.list * line.qty;
+      netTot += (net != null ? net : r.list) * line.qty;
+      return [String(line.qty), r.part, descWithHinge(r), fmt(r.list), line.mult != null ? String(line.mult) : "—",
+        net != null ? fmt(net) : "—", net != null ? fmt(net * line.qty) : "—"];
+    });
+    return {
+      head: ["Qty", "Part", "Description", "List", "Multiplier", "Net Unit", "Ext. Net"],
+      numeric: [0, 3, 4, 5, 6],
+      rows,
+      totals: [["List Total", fmt(listTot)], ["Total Savings", fmt(listTot - netTot)], ["Net Total", fmt(netTot)]],
+    };
+  }
+
+  // ---------- copy quote to email ----------
+  function copyRich(html, text) {
+    // the copy event works from file:// too, and carries both a table and a plain-text version
+    let wrote = false;
+    const onCopy = (e) => {
+      e.clipboardData.setData("text/html", html);
+      e.clipboardData.setData("text/plain", text);
+      e.preventDefault();
+      wrote = true;
+    };
+    document.addEventListener("copy", onCopy);
+    const ok = document.execCommand("copy");
+    document.removeEventListener("copy", onCopy);
+    return ok && wrote;
+  }
+
+  $("#emailQuoteBtn").addEventListener("click", () => {
+    if (!state.quote.length) { showToast("Nothing to copy — the quote is empty"); return; }
+    const { head, rows, totals, numeric } = emailData();
+    const cell = "border:1px solid #bbb;padding:5px 8px;vertical-align:top;";
+    const align = (i) => numeric.includes(i) ? "text-align:right;white-space:nowrap;" : "text-align:left;";
+    const html = `<table style="border-collapse:collapse;font-family:Arial,sans-serif;font-size:13px;">
+<tr>${head.map((h, i) => `<th style="${cell}${align(i)}background:#eee;">${escapeHTML(h)}</th>`).join("")}</tr>
+${rows.map(r => `<tr>${r.map((c, i) => `<td style="${cell}${align(i)}">${escapeHTML(c)}</td>`).join("")}</tr>`).join("\n")}
+</table>
+<p style="font-family:Arial,sans-serif;font-size:13px;">${totals.map(t => `${escapeHTML(t[0])}: <b>${escapeHTML(t[1])}</b>`).join("<br>")}</p>`;
+    const text = rows.map(r => head.map((h, i) => `${h}: ${r[i]}`).join(" | ")).join("\n") +
+      "\n\n" + totals.map(t => `${t[0]}: ${t[1]}`).join("\n");
+    if (!copyRich(html, text)) { showToast("Copy failed — try Copy as CSV"); return; }
+    const flagged = state.quote.filter(l => CAT_DATA[l.recordId].flag && CAT_DATA[l.recordId].flag.t !== "pdf").length;
+    showToast(flagged ? `Copied. ${flagged} line(s) have price warnings that are not in the email` : "Quote copied — paste into your email");
+  });
+
   function showToast(msg) {
     const t = $("#toast");
     t.textContent = msg;
     t.classList.add("show");
-    setTimeout(() => t.classList.remove("show"), 1800);
+    setTimeout(() => t.classList.remove("show"), msg.length > 40 ? 4500 : 1800);
   }
 
   // ---------- discount calculator ----------

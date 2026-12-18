@@ -623,3 +623,6 @@ table.quote-table td.part-no { min-width: 90px; }
 .hinge-badge { display:inline-block; margin-top:6px; padding:3px 9px; border-radius:6px; font-size:12px; font-weight:700; border:1px solid rgba(255,255,255,.28); color:#e8edff; background:rgba(255,255,255,.07); }
 .hinge-badge.stainless { border-color:rgba(160,210,255,.55); background:rgba(160,210,255,.14); }
 .hinge-badge.brass { border-color:rgba(230,190,90,.55); background:rgba(230,190,90,.14); }
+
+/* quantity boxes: room for up to 4 digits plus the stepper arrows */
+input.qb-qty, input.qty-input { width: 88px; padding-left: 10px; padding-right: 6px; box-sizing: border-box; }
