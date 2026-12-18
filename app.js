@@ -250,12 +250,27 @@
     });
   }
 
+  // ---------- complete lock vs chassis only, shown in the title ----------
+  const LOCK_SECTIONS = ["Electrified Mortise Locksets", "Electrified Cylindrical Locks", "New Products"];
+  function lockType(record) {
+    // lock bodies only: strikes, faceplates and switches sit under the same headers
+    if (!LOCK_SECTIONS.includes(record.section) || !/^(ML|MRC|LPM|CL)/i.test(record.part)) return "";
+    for (let i = record.context.length - 1; i >= 0; i--) {
+      const line = record.context[i];
+      if (/MODIFICATION|SWITCH|ITEM #/i.test(line)) return "";
+      if (/CHASSIS ONLY/i.test(line)) return "Chassis only";
+      if (/COMPLETE.*LOCK/i.test(line)) return "Complete lock";
+    }
+    return "";
+  }
+  const titleOf = (record) => { const t = lockType(record); return t ? `${record.part} ${t}` : record.part; };
+
   function cardHTML(r) {
     const net = netFor(r, state.mult);
     return `
     <div class="card">
       <div class="card-head">
-        <span class="part-no">${escapeHTML(r.part)}</span>
+        <span class="part-no">${escapeHTML(titleOf(r))}</span>
         <span class="section-pill">${escapeHTML(r.section)}</span>
       </div>
       <div class="card-body">
@@ -318,7 +333,7 @@
       return `<tr data-row="${idx}">
         <td>${idx + 1}</td>
         <td><input type="number" class="qb-qty" data-idx="${idx}" value="${line.qty}" min="1"></td>
-        <td class="part-no">${escapeHTML(r.part)}</td>
+        <td class="part-no">${escapeHTML(titleOf(r))}</td>
         <td>${escapeHTML(r.desc)}${hingeHTML(r)}${flag}</td>
         <td class="num">${fmt(r.list)}</td>
         <td><input type="number" class="qb-mult" data-idx="${idx}" value="${line.mult != null ? line.mult : ""}" min="0" max="1" step="0.0001" placeholder="list"></td>
@@ -386,7 +401,7 @@
     state.quote.forEach(line => {
       const r = CAT_DATA[line.recordId];
       const net = netFor(r, line.mult);
-      rows.push([line.qty, r.part, descWithHinge(r), r.list, line.mult != null ? line.mult : "", net != null ? net : "", net != null ? round2(net * line.qty) : "", r.flag ? r.flag.note : ""]);
+      rows.push([line.qty, titleOf(r), descWithHinge(r), r.list, line.mult != null ? line.mult : "", net != null ? net : "", net != null ? round2(net * line.qty) : "", r.flag ? r.flag.note : ""]);
     });
     const csv = rows.map(row => row.map(cell => `"${String(cell).replace(/"/g, '""')}"`).join(",")).join("\n");
     navigator.clipboard.writeText(csv).then(() => showToast("Quote copied as CSV"));
@@ -399,7 +414,7 @@
       const net = netFor(r, line.mult);
       listTot += r.list * line.qty;
       netTot += (net != null ? net : r.list) * line.qty;
-      return [String(line.qty), r.part, descWithHinge(r), fmt(r.list), line.mult != null ? String(line.mult) : "—",
+      return [String(line.qty), titleOf(r), descWithHinge(r), fmt(r.list), line.mult != null ? String(line.mult) : "—",
         net != null ? fmt(net) : "—", net != null ? fmt(net * line.qty) : "—"];
     });
     return {
