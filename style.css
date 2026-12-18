@@ -618,3 +618,8 @@ input.qb-mult { width: 70px; }
 table.quote-table th:nth-child(4), table.quote-table td:nth-child(4) { min-width: 150px; }
 table.quote-table th, table.quote-table td { padding-left: 6px; padding-right: 6px; }
 table.quote-table td.part-no { min-width: 90px; }
+.flag-badge.pdf { background:rgba(100,160,255,.14); color:#8fb8ff; border:1px solid rgba(100,160,255,.45); }
+
+.hinge-badge { display:inline-block; margin-top:6px; padding:3px 9px; border-radius:6px; font-size:12px; font-weight:700; border:1px solid rgba(255,255,255,.28); color:#e8edff; background:rgba(255,255,255,.07); }
+.hinge-badge.stainless { border-color:rgba(160,210,255,.55); background:rgba(160,210,255,.14); }
+.hinge-badge.brass { border-color:rgba(230,190,90,.55); background:rgba(230,190,90,.14); }

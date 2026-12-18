@@ -86,7 +86,7 @@
 
   function flagHTML(record) {
     if (!record.flag) return "";
-    const label = record.flag.t === "unverified" ? "⚠ Unverified price" : "⚠ Source data conflict";
+    const label = { unverified: "⚠ Unverified price", sheet: "⚠ Source data conflict", pdf: "Added from catalog PDF" }[record.flag.t];
     return `<div><span class="flag-badge ${record.flag.t}" title="${escapeHTML(record.flag.note)}">${label}</span></div>` +
            `<div class="flag-note">${escapeHTML(record.flag.note)}</div>`;
   }
@@ -104,10 +104,83 @@
   const searchInput = $("#searchInput");
   searchInput.addEventListener("input", runSearch);
 
+  // ---------- hinge base metal / model (read from the row's own block header) ----------
+  const BASE_HEADER = /CH-[BC]B\d\d|(STEEL|BRASS)\s+BASE|STEEL OR BRASS|STAINLESS/i;
+  const ADDON_HEADER = /ADD ON|Add to Standard|Misc\. Adds|Quick Connects/i;
+  const MODELS = { // [knuckles][weight]: [steel, brass or stainless] - catalog p.29
+    5: { standard: ["BB79", "BB91"], heavy: ["BB68", "BB99"] },
+    3: { standard: ["CB70", "CB80"], heavy: ["CB75", "CB85"] },
+  };
+  const BASE_LABEL = { steel: "steel base", brass: "brass base", stainless: "stainless steel base (32D)", "steel-brass": "steel or brass base" };
+  const hingeCache = new Map();
+
+  function hingeInfo(record) {
+    if (record.section !== "Power Transfer Hinges") return null;
+    if (hingeCache.has(record.id)) return hingeCache.get(record.id);
+    let info = null;
+    for (let i = record.context.length - 1; i >= 0; i--) {
+      const line = record.context[i];
+      if (BASE_HEADER.test(line)) {
+        const base = /STEEL OR BRASS/i.test(line) ? "steel-brass" : /STAINLESS/i.test(line) ? "stainless"
+          : /BRASS\s+BASE/i.test(line) ? "brass" : "steel";
+        let models = [];
+        const ch = line.match(/CH-([BC]B\d\d)/i);
+        const kn = line.match(/([35])\s*KNUCKLE.*?(Standard|Heavy)/i);
+        if (ch) models = [ch[1].toUpperCase()];
+        else if (kn) {
+          const pair = MODELS[kn[1]][kn[2].toLowerCase()];
+          models = base === "steel" ? [pair[0]] : base === "steel-brass" ? pair : [pair[1]];
+        } else if (base === "brass" && record.context.slice(0, i).some(l => /CH-CB75/i.test(l))) {
+          models = ["CB85"]; // this block's header carries no model number in the source
+        }
+        info = { base, models };
+        break;
+      }
+      if (ADDON_HEADER.test(line)) break;
+    }
+    hingeCache.set(record.id, info);
+    return info;
+  }
+  const hingeLabel = (h) => (h.models.length ? h.models.join(" / ") + " · " : "") + BASE_LABEL[h.base];
+  function hingeHTML(record) {
+    const h = hingeInfo(record);
+    return h ? `<div><span class="hinge-badge ${h.base}">${hingeLabel(h)}</span></div>` : "";
+  }
+  // drop neighbouring blocks' base headers so they can't be mistaken for this row's
+  const shownContext = (record) => hingeInfo(record) ? record.context.filter(l => !BASE_HEADER.test(l)) : record.context;
+  const descWithHinge = (record) => { const h = hingeInfo(record); return h ? `${record.desc} [${hingeLabel(h)}]` : record.desc; };
+
+  // finish code -> hinge base metals it can be (catalog p.28). 626 also allows steel (shop usage).
+  const FINISH_BASES = {};
+  const addFinish = (codes, bases) => codes.split(" ").forEach(c => { FINISH_BASES[c] = bases; });
+  addFinish("629 630 32d", ["stainless"]);
+  addFinish("632 633 637 638 639 640 641 646 651 652", ["steel", "steel-brass"]);
+  addFinish("605 606 609 611 612 613 619 625", ["brass", "steel-brass"]);
+  addFinish("600 626 26d 693", ["steel", "brass", "steel-brass"]);
+
+  // the 4' lead is standard on hinges (no charge), so it shouldn't narrow a hinge search
+  const STD_LEAD = /(^|\s)4\s*-?\s*(ft\.?|foot|feet|'|’)\s*lead(?=\s|$)/gi;
+
+  const norm = (s) => String(s).toLowerCase().replace(/\brx\b/g, "rex");   // RX and REX are synonyms
+
   function matches(record, q) {
     if (!q) return true;
-    const hay = (record.part + " " + record.desc + " " + record.context.join(" ") + " " + record.section).toLowerCase();
-    return q.split(/\s+/).every(term => hay.includes(term));
+    const h = hingeInfo(record);
+    if (h) q = q.replace(STD_LEAD, " ").trim() || q;   // keep it if it's the whole query
+    const label = h ? h.models.map(m => `${m} ch-${m}`).join(" ") + " " + BASE_LABEL[h.base] : "";
+    const hay = norm(record.part + " " + record.desc + " " + shownContext(record).join(" ") + " " + label + " " + record.section);
+    const noDash = hay.replace(/-/g, "");
+    const compactPart = norm(record.part).replace(/[\s-]/g, "");
+    const has = (term) => {
+      if (h && Object.prototype.hasOwnProperty.call(FINISH_BASES, term)) return FINISH_BASES[term].includes(h.base);
+      if (hay.includes(term)) return true;
+      const c = term.replace(/-/g, "");
+      if (c && (noDash.includes(c) || compactPart.includes(c))) return true;
+      // "lpm-1910-eu": fall back to requiring each dash-separated piece
+      const pieces = term.split("-").filter(Boolean);
+      return term.includes("-") && pieces.length > 0 && pieces.every(p => has(norm(p)));
+    };
+    return norm(q).split(/\s+/).every(has);
   }
 
   function runSearch() {
@@ -154,7 +227,8 @@
       <div class="card-body">
         <div class="desc">
           ${escapeHTML(r.desc || "(no description)")}
-          <div class="context-line">${r.context.slice(-2).map(escapeHTML).join(" › ")}</div>
+          <div class="context-line">${shownContext(r).slice(-2).map(escapeHTML).join(" › ")}</div>
+          ${hingeHTML(r)}
           ${flagHTML(r)}
         </div>
         <div class="price-grid">
@@ -206,12 +280,12 @@
       const r = CAT_DATA[line.recordId];
       const net = netFor(r, line.mult);
       const ext = net != null ? round2(net * line.qty) : null;
-      const flag = r.flag ? `<div><span class="flag-badge ${r.flag.t}" title="${escapeHTML(r.flag.note)}">⚠ ${r.flag.t === "unverified" ? "Unverified" : "Source conflict"}</span></div>` : "";
+      const flag = r.flag ? `<div><span class="flag-badge ${r.flag.t}" title="${escapeHTML(r.flag.note)}">${ { unverified: "⚠ Unverified", sheet: "⚠ Source conflict", pdf: "From catalog PDF" }[r.flag.t] }</span></div>` : "";
       return `<tr data-row="${idx}">
         <td>${idx + 1}</td>
         <td><input type="number" class="qb-qty" data-idx="${idx}" value="${line.qty}" min="1"></td>
         <td class="part-no">${escapeHTML(r.part)}</td>
-        <td>${escapeHTML(r.desc)}${flag}</td>
+        <td>${escapeHTML(r.desc)}${hingeHTML(r)}${flag}</td>
         <td class="num">${fmt(r.list)}</td>
         <td><input type="number" class="qb-mult" data-idx="${idx}" value="${line.mult != null ? line.mult : ""}" min="0" max="1" step="0.0001" placeholder="list"></td>
         <td class="num qb-net-cell">${net != null ? fmt(net) : "—"}</td>
@@ -279,7 +353,7 @@
     state.quote.forEach(line => {
       const r = CAT_DATA[line.recordId];
       const net = netFor(r, line.mult);
-      rows.push([line.qty, r.part, r.desc, r.list, line.mult != null ? line.mult : "", net != null ? net : "", net != null ? round2(net * line.qty) : "", r.flag ? r.flag.note : ""]);
+      rows.push([line.qty, r.part, descWithHinge(r), r.list, line.mult != null ? line.mult : "", net != null ? net : "", net != null ? round2(net * line.qty) : "", r.flag ? r.flag.note : ""]);
     });
     const csv = rows.map(row => row.map(cell => `"${String(cell).replace(/"/g, '""')}"`).join(",")).join("\n");
     navigator.clipboard.writeText(csv).then(() => showToast("Quote copied as CSV"));

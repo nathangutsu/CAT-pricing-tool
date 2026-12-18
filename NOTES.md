@@ -59,3 +59,10 @@ Written 2026-11-10. This is the public/shareable copy of the CAT pricing tool. I
 
 - Do not add tier multipliers, tier net prices, or the source spreadsheet to this repo.
 - Do not commit tokens or credentials.
+
+## Added after the first release
+
+- **LPM1910** (complete lock and chassis only) was added from catalog PDF p.6. The source spreadsheet does not list it, so a rebuild from the spreadsheet would drop it. Tariff-inclusive prices: $1,077 complete, $738 chassis; REX switch +$83.
+- **Search** ignores dashes in part numbers and treats `RX` and `REX` as the same word. Every other word typed must still appear in the record.
+- **Hinges:** finish codes matter. Each hinge row's model and base metal are read from its own block header and shown on the card. Finish codes in a search narrow by base (catalog p.28): 629/630 stainless only; steel codes (e.g. 652) steel; brass codes (e.g. 625) brass; **626** (and 26D, 600, 693) steel or brass, never stainless. Owner approved this handling of 626.
+- **4' lead:** standard at no charge, so hinge searches ignore "4ft lead" / "4' lead". Other lead lengths are not ignored.
