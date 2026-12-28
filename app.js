@@ -97,7 +97,7 @@
 
   function flagHTML(record) {
     if (!record.flag) return "";
-    const label = { unverified: "⚠ Unverified price", sheet: "⚠ Source data conflict", pdf: "Added from catalog PDF" }[record.flag.t];
+    const label = { unverified: "⚠ Unverified price", sheet: "⚠ Source data conflict", pdf: "Added from catalog PDF", derived: "Calculated price" }[record.flag.t];
     return `<div><span class="flag-badge ${record.flag.t}" title="${escapeHTML(record.flag.note)}">${label}</span></div>` +
            `<div class="flag-note">${escapeHTML(record.flag.note)}</div>`;
   }
@@ -329,7 +329,7 @@
       const r = CAT_DATA[line.recordId];
       const net = netFor(r, line.mult);
       const ext = net != null ? round2(net * line.qty) : null;
-      const flag = r.flag ? `<div><span class="flag-badge ${r.flag.t}" title="${escapeHTML(r.flag.note)}">${ { unverified: "⚠ Unverified", sheet: "⚠ Source conflict", pdf: "From catalog PDF" }[r.flag.t] }</span></div>` : "";
+      const flag = r.flag ? `<div><span class="flag-badge ${r.flag.t}" title="${escapeHTML(r.flag.note)}">${ { unverified: "⚠ Unverified", sheet: "⚠ Source conflict", pdf: "From catalog PDF", derived: "Calculated" }[r.flag.t] }</span></div>` : "";
       return `<tr data-row="${idx}">
         <td>${idx + 1}</td>
         <td><input type="number" class="qb-qty" data-idx="${idx}" value="${line.qty}" min="1"></td>

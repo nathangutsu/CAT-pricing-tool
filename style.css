@@ -629,3 +629,4 @@ input.qb-qty, input.qty-input { width: 88px; padding-left: 10px; padding-right: 
 
 /* quote multiplier: room for values like 0.3562 plus the stepper arrows */
 input.qb-mult { width: 108px; padding-left: 10px; padding-right: 4px; box-sizing: border-box; }
+.flag-badge.derived { background:rgba(100,160,255,.14); color:#8fb8ff; border:1px solid rgba(100,160,255,.45); }
